@@ -174,7 +174,7 @@ export const InnerTracker3DPanel = ({
 
   const selectModule = useCallback((
     module: ModuleDescriptor,
-    chipIndex: number,
+    chipIndex: number | undefined,
     measurement?: ModuleMeasurement
   ) => {
     if (!measurement?.moduleId || !detailsUidRef.current.trim()) {

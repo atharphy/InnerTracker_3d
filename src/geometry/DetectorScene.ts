@@ -64,12 +64,42 @@ interface DetectorSceneCallbacks {
   onHover: (hovered?: HoveredModule) => void;
   onSelect: (
     module: ModuleDescriptor,
-    chipIndex: number,
+    chipIndex: number | undefined,
     measurement?: ModuleMeasurement
   ) => void;
 }
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+
+// Camera position/target were never persisted anywhere - only the
+// visibility tree was (see VISIBILITY_KEY in InnerTracker3DPanel.tsx) - so
+// navigating to a module's details and back (a full page navigation, which
+// unmounts and later remounts this scene) always reset the camera via
+// resetCamera() instead of restoring where the viewer actually left off.
+// sessionStorage (not localStorage): this is "where was I in this tab just
+// now," not something that should linger into an unrelated future visit.
+const CAMERA_STATE_KEY = 'cmsit3d-camera-state';
+
+interface CameraState {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+
+function loadCameraState(): CameraState | undefined {
+  try {
+    const raw = window.sessionStorage.getItem(CAMERA_STATE_KEY);
+    if (!raw) {
+      return undefined;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.position) && Array.isArray(parsed?.target)) {
+      return parsed as CameraState;
+    }
+  } catch {
+    // Fall back to the default camera if storage is unavailable or invalid.
+  }
+  return undefined;
+}
 
 function setStatusColor(
   attribute: THREE.InstancedBufferAttribute,
@@ -585,7 +615,14 @@ export class DetectorScene {
     this.addBeamPipe();
     this.addBeamAxis();
     this.updateOptions(options);
-    this.resetCamera();
+    const savedCamera = loadCameraState();
+    if (savedCamera) {
+      this.camera.position.set(...savedCamera.position);
+      this.controls.target.set(...savedCamera.target);
+      this.controls.update();
+    } else {
+      this.resetCamera();
+    }
 
     this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
     this.renderer.domElement.addEventListener('pointerleave', this.onPointerLeave);
@@ -1153,9 +1190,17 @@ export class DetectorScene {
     }
     const hit = this.intersect(event);
     if (hit) {
+      // Every point on a module's mesh in 3D belongs to one of its 4 chip
+      // sub-meshes, so this always has a real chipIndex - unlike Parts and
+      // Interactive, there's no separate "clicked the module as a whole"
+      // vs. "clicked one chip" target here. Passing undefined makes every
+      // 3D module click open all of that module's chips, matching what
+      // clicking a module (not a chip icon) already does in those other
+      // two dashboards, rather than always pinning to whichever chip
+      // happened to be hit.
       this.callbacks.onSelect(
         hit.module,
-        hit.chipIndex,
+        undefined,
         this.measurements.get(hit.module.id)
       );
     }
@@ -1410,6 +1455,14 @@ export class DetectorScene {
   }
 
   dispose(): void {
+    try {
+      window.sessionStorage.setItem(CAMERA_STATE_KEY, JSON.stringify({
+        position: this.camera.position.toArray(),
+        target: this.controls.target.toArray(),
+      }));
+    } catch {
+      // Storage unavailable - nothing to persist, next load just resets.
+    }
     cancelAnimationFrame(this.animationFrame);
     disposeElectrical(this.electricalParts);
     this.electricalParts=[];
