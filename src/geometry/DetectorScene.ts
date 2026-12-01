@@ -629,6 +629,11 @@ export class DetectorScene {
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
     this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
+    // Reliably fires before any navigation away from this page (a module
+    // click's window.location.href=..., the browser back/forward buttons,
+    // closing the tab) - unlike dispose(), which only runs on React's own
+    // unmount cycle and never fires for a full page navigation at all.
+    window.addEventListener('pagehide', this.saveCameraState);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
@@ -1454,7 +1459,7 @@ export class DetectorScene {
     this.fitModules(this.modules, new THREE.Vector3(1, 0.55, 0.65), mm(50));
   }
 
-  dispose(): void {
+  private saveCameraState = (): void => {
     try {
       window.sessionStorage.setItem(CAMERA_STATE_KEY, JSON.stringify({
         position: this.camera.position.toArray(),
@@ -1463,6 +1468,17 @@ export class DetectorScene {
     } catch {
       // Storage unavailable - nothing to persist, next load just resets.
     }
+  };
+
+  dispose(): void {
+    // dispose() only runs on React's own unmount cycle, which a full page
+    // navigation (window.location.href = ... on module click, or any other
+    // link/back-button navigation) does not go through at all - the page is
+    // simply torn down, so this alone never reliably saved anything.
+    // pagehide (registered in the constructor) is what actually fires
+    // before any navigation; this call stays too, for an in-SPA unmount.
+    this.saveCameraState();
+    window.removeEventListener('pagehide', this.saveCameraState);
     cancelAnimationFrame(this.animationFrame);
     disposeElectrical(this.electricalParts);
     this.electricalParts=[];
