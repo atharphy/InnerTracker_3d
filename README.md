@@ -251,6 +251,14 @@ are physically installed. Replace them before using installation counts operatio
 - Use **Installed modules only** and the module inventory for configured hardware.
 - Rotate or pan by dragging, zoom with the wheel, and use the region close-up buttons.
 - Geometry uses equal scale in X/Y/Z; the full detector is approximately 5.3 m long.
+- If `detailsDashboardUid` (a panel option) is set, clicking a module or chip opens
+  that dashboard **in a new tab**, showing every chip on that module (not just the
+  one clicked - clicking a module and clicking one of its chips both open the same
+  "all chips" view; a specific chip's own eFuse isn't pinned by this click, so there's
+  nothing chip-specific to lose). This panel's own camera position/rotation is saved
+  to `sessionStorage` right before any navigation and restored on the next load, so
+  the original tab is unaffected either way - closing the details tab (rather than
+  navigating back) is the intended way to return to exactly where you left off.
 
 See [geometry and limitations](docs/GEOMETRY.md) for the model's scope.
 

@@ -180,11 +180,19 @@ export const InnerTracker3DPanel = ({
     if (!measurement?.moduleId || !detailsUidRef.current.trim()) {
       return;
     }
-    window.location.href = detailUrl(
-      detailsUidRef.current,
-      module,
-      measurement,
-      chipIndex
+    // Open in a new tab rather than navigating this one away: this is what
+    // actually fixes "back doesn't restore the view I had" - the original
+    // 3D tab is simply never touched, so there's nothing to restore. The
+    // sessionStorage-based camera restore stays too, as a fallback for
+    // anyone who still ends up navigating this tab directly some other way.
+    window.open(
+      detailUrl(
+        detailsUidRef.current,
+        module,
+        measurement,
+        chipIndex
+      ),
+      '_blank'
     );
   }, []);
 
